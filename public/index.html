@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>UAIntel — User-Agent Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* monochrome scale */
+  --bg:      #f7f7f6;
+  --surface: #ffffff;
+  --ink:     #18181a;
+  --ink2:    #5c5c60;
+  --ink3:    #98989e;
+  --ink4:    #c4c4c8;
+  --line:    #e7e7e6;
+  --line2:   #dcdcda;
+
+  /* the ONLY colors — risk signal */
+  --green:   #18794e;
+  --green-bg:#e9f4ee;
+  --amber:   #9a6a13;
+  --amber-bg:#f6efe1;
+  --orange:  #9a6a13;   /* alias → amber (warn) */
+  --yellow:  #9a6a13;   /* alias → amber (warn) */
+  --red:     #b3261e;
+  --red-bg:  #fbeceb;
+  --violet:  #5c5c60;   /* alias → neutral ink */
+  --teal:    #5c5c60;   /* alias → neutral ink */
+
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:14px;line-height:1.55;
+  min-height:100vh;-webkit-font-smoothing:antialiased;letter-spacing:-.006em;
+}
+::selection{background:var(--ink);color:#fff}
+a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+button{font-family:var(--sans);cursor:pointer}
+
+.wrap{max-width:980px;margin:0 auto;padding:0 24px 100px}
+
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--ink4);border:3px solid var(--bg);border-radius:8px}
+
+/* ───────── HEADER ───────── */
+header{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;
+  padding:34px 0 20px;border-bottom:1px solid var(--line);
+}
+.brand{display:flex;flex-direction:column;gap:3px}
+.logo{font-size:1.7rem;font-weight:800;letter-spacing:-.03em;line-height:1}
+.brand-sub{font-size:.78rem;color:var(--ink3);font-weight:500}
+
+.hstats{display:flex;gap:26px}
+.hstat{display:flex;flex-direction:column;align-items:flex-end}
+.hstat .hv{font-size:1.05rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.hstat .hl{font-size:.62rem;color:var(--ink3);text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-top:4px}
+
+/* ───────── NAV ───────── */
+.nav{display:flex;gap:4px;margin:22px 0 26px}
+.ntab{
+  background:transparent;border:none;color:var(--ink3);
+  font-size:.82rem;font-weight:600;padding:8px 2px;margin-right:22px;
+  border-bottom:2px solid transparent;transition:color .12s,border-color .12s;
+}
+.ntab:hover{color:var(--ink2)}
+.ntab.on{color:var(--ink);border-bottom-color:var(--ink)}
+
+.panel{display:none}.panel.on{display:block}
+
+/* ───────── CARD ───────── */
+.box{border:1px solid var(--line);background:var(--surface);border-radius:10px;margin-bottom:14px;overflow:hidden}
+.box-hd{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:13px 18px;border-bottom:1px solid var(--line);
+  font-size:.72rem;font-weight:700;letter-spacing:.02em;color:var(--ink);text-transform:uppercase;
+}
+.box-hd .tag{color:var(--ink3);font-size:.66rem;font-weight:500;font-family:var(--mono);text-transform:none;letter-spacing:0}
+.box-bd{padding:18px}
+
+/* ───────── INPUT ───────── */
+.lbl{font-size:.74rem;font-weight:600;color:var(--ink2);margin-bottom:9px;display:block}
+textarea{
+  width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:8px;
+  color:var(--ink);font-family:var(--mono);font-size:.8rem;
+  padding:13px 15px;resize:none;height:78px;outline:none;line-height:1.7;transition:border-color .12s;
+}
+textarea:focus{border-color:var(--ink2)}
+textarea::placeholder{color:var(--ink4)}
+
+.btn-row{display:flex;gap:9px;margin-top:13px;align-items:center;flex-wrap:wrap}
+.btn{
+  background:var(--ink);border:1px solid var(--ink);color:#fff;border-radius:7px;
+  font-size:.82rem;font-weight:600;padding:10px 24px;transition:opacity .12s;
+}
+.btn:hover{opacity:.85}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-ghost{
+  background:transparent;border:1px solid var(--line2);color:var(--ink2);border-radius:7px;
+  font-size:.8rem;font-weight:500;padding:10px 18px;transition:all .12s;
+}
+.btn-ghost:hover{border-color:var(--ink3);color:var(--ink)}
+
+.samples{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.samples .slbl{font-size:.7rem;color:var(--ink4);font-weight:500;margin-right:2px}
+.sample{
+  background:var(--bg);border:1px solid var(--line2);color:var(--ink2);border-radius:20px;
+  font-size:.7rem;font-weight:500;padding:4px 12px;transition:all .12s;white-space:nowrap;
+}
+.sample:hover{border-color:var(--ink);color:var(--ink)}
+
+/* ───────── SPINNER ───────── */
+.spinner{display:none;padding:22px;border:1px solid var(--line);background:var(--surface);border-radius:10px;margin-bottom:14px}
+.spinner.on{display:block}
+.scan{font-size:.8rem;color:var(--ink2);font-weight:500}
+.scanbar{height:3px;background:var(--line);border-radius:3px;margin-top:13px;overflow:hidden}
+.scanbar i{display:block;height:100%;width:32%;background:var(--ink);border-radius:3px;animation:scan 1.3s ease-in-out infinite}
+@keyframes scan{0%{transform:translateX(-110%)}100%{transform:translateX(420%)}}
+
+/* ───────── ERROR ───────── */
+.ebox{
+  display:none;border:1px solid var(--red);background:var(--red-bg);color:var(--red);
+  padding:11px 16px;font-size:.78rem;font-weight:500;margin-bottom:14px;border-radius:8px;
+}
+.ebox.on{display:block}
+
+/* ───────── RESULTS ───────── */
+#results{display:none}
+
+.malware-alert{
+  display:none;border:1px solid var(--red);background:var(--red-bg);
+  padding:13px 16px;margin-bottom:14px;border-radius:8px;
+}
+.ma-title{font-size:.82rem;font-weight:700;color:var(--red);margin-bottom:2px}
+.ma-detail{font-size:.76rem;color:var(--ink2)}
+
+/* verdict banner */
+.vbanner{
+  border:1px solid var(--line);background:var(--surface);border-radius:10px;
+  border-left:4px solid var(--ink3);
+  padding:22px;margin-bottom:14px;
+  display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;
+}
+.vbanner.legitimate,.vbanner.crawler{border-left-color:var(--green)}
+.vbanner.suspicious,.vbanner.spoofed,.vbanner.likely,.vbanner.automation,.vbanner.fake_combo,.vbanner.http_lib{border-left-color:var(--amber)}
+.vbanner.malicious,.vbanner.scanner{border-left-color:var(--red)}
+.vbanner.bot{border-left-color:var(--ink2)}
+
+.sring{
+  width:80px;height:80px;border:2px solid currentColor;border-radius:12px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;
+}
+.snum{font-size:1.7rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.smax{font-size:.55rem;color:var(--ink3);font-weight:600;margin-top:2px;letter-spacing:.06em}
+
+.vcategory{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);font-weight:700;margin-bottom:5px}
+.vtitle{font-size:1.7rem;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.vsub{font-size:.78rem;color:var(--ink2);margin-top:8px;line-height:1.55}
+
+.vchips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:flex-start}
+.vchip{font-size:.64rem;font-weight:600;padding:4px 9px;border:1px solid var(--line2);color:var(--ink2);border-radius:20px;background:var(--bg);text-transform:capitalize}
+
+/* category tags */
+.cat-tags{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.cbadge{
+  font-size:.7rem;font-weight:600;padding:5px 12px;border:1px solid;border-radius:20px;
+  display:flex;align-items:center;gap:7px;
+}
+.cbadge .ic{font-family:var(--mono);font-size:.58rem;font-weight:500;opacity:.7;letter-spacing:.02em}
+.cbadge.malicious,.cbadge.scanner{color:var(--red);border-color:var(--red);background:var(--red-bg)}
+.cbadge.bot{color:var(--ink2);border-color:var(--line2);background:var(--bg)}
+.cbadge.crawler,.cbadge.legitimate{color:var(--green);border-color:var(--green);background:var(--green-bg)}
+.cbadge.automation,.cbadge.spoofed,.cbadge.fake_combo,.cbadge.suspicious,.cbadge.http_lib{color:var(--amber);border-color:var(--amber);background:var(--amber-bg)}
+
+/* raw ua */
+.ua-raw{
+  font-family:var(--mono);font-size:.74rem;color:var(--ink2);background:var(--bg);
+  border:1px solid var(--line);border-radius:8px;padding:12px 15px;word-break:break-all;line-height:1.75;margin-bottom:14px;
+}
+
+/* score bar */
+.sbar-wrap{margin-bottom:14px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:18px}
+.sbar-top{display:flex;justify-content:space-between;margin-bottom:9px;font-size:.7rem;color:var(--ink3);font-weight:600;letter-spacing:.03em}
+.sbar-top span:last-child{color:var(--ink);font-variant-numeric:tabular-nums}
+.sbar-track{height:8px;background:var(--bg);border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.sbar-fill{height:100%;width:0;transition:width .7s cubic-bezier(.4,0,.2,1);border-radius:6px}
+.sbar-fill.legitimate,.sbar-fill.crawler{background:var(--green)}
+.sbar-fill.suspicious,.sbar-fill.spoofed,.sbar-fill.likely,.sbar-fill.automation,.sbar-fill.fake_combo,.sbar-fill.http_lib{background:var(--amber)}
+.sbar-fill.malicious,.sbar-fill.scanner{background:var(--red)}
+.sbar-fill.bot{background:var(--ink2)}
+.sbar-scale{display:flex;justify-content:space-between;margin-top:7px;font-size:.62rem;color:var(--ink4);font-weight:500}
+
+/* grids */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:760px){.g2{grid-template-columns:1fr}.vbanner{grid-template-columns:auto 1fr}.vchips{justify-content:flex-start}}
+
+/* info rows */
+.irow{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+.irow:last-child{border-bottom:none}
+.ik{font-size:.74rem;color:var(--ink3)}
+.iv{font-size:.76rem;color:var(--ink);font-weight:500;text-align:right;max-width:60%;word-break:break-all;font-family:var(--mono)}
+
+/* flags */
+.flag-item{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.flag-item:last-child{border-bottom:none}
+.flag-code{
+  font-family:var(--mono);font-size:.6rem;font-weight:500;letter-spacing:.03em;
+  border:1px solid var(--line2);border-radius:5px;padding:4px 7px;flex-shrink:0;min-width:40px;text-align:center;color:var(--ink3);
+}
+.flag-code.malware,.flag-code.db_malware,.flag-code.scanner{color:var(--red);border-color:var(--red)}
+.flag-code.automation,.flag-code.db_bad_bot,.flag-code.http_lib,.flag-code.fake_combo,.flag-code.spoofed,.flag-code.suspicious{color:var(--amber);border-color:var(--amber)}
+.flag-code.crawler,.flag-code.db_crawler{color:var(--green);border-color:var(--green)}
+.flag-code.db_matomo{color:var(--ink2);border-color:var(--line2)}
+.flag-body{flex:1}
+.flag-label{font-size:.76rem;font-weight:600;margin-bottom:2px;color:var(--ink)}
+.flag-desc{font-size:.68rem;color:var(--ink3);line-height:1.45}
+.flag-sev{flex-shrink:0;font-size:.58rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:5px}
+.flag-sev.critical{color:var(--red);background:var(--red-bg)}
+.flag-sev.high{color:var(--amber);background:var(--amber-bg)}
+.flag-sev.medium{color:var(--amber);background:var(--amber-bg)}
+.flag-sev.low{color:var(--ink2);background:var(--bg)}
+.flag-sev.info{color:var(--green);background:var(--green-bg)}
+.no-flags{font-size:.78rem;color:var(--green);font-weight:600;padding:12px 0;text-align:center}
+
+/* score breakdown */
+.bk-row{display:flex;align-items:center;gap:11px;margin-bottom:9px}
+.bk-label{font-size:.7rem;color:var(--ink3);width:90px;flex-shrink:0}
+.bk-track{flex:1;height:6px;background:var(--bg);border:1px solid var(--line2);border-radius:5px;overflow:hidden}
+.bk-fill{height:100%;border-radius:5px}
+.bk-val{font-size:.7rem;color:var(--ink2);width:26px;text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums}
+
+/* confidence bars */
+.cbar-row{display:flex;align-items:center;gap:11px;margin:7px 0}
+.cbar-lbl{font-size:.7rem;color:var(--ink3);width:66px;flex-shrink:0}
+.cbar-track{flex:1;height:6px;background:var(--bg);border:1px solid var(--line2);border-radius:5px;overflow:hidden}
+.cbar-fill{height:100%;border-radius:5px}
+.cbar-fill.r{background:var(--red)}.cbar-fill.y{background:var(--amber)}.cbar-fill.g{background:var(--green)}
+.cbar-pct{font-size:.7rem;width:34px;text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums}
+
+/* sources */
+.src-item{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--line)}
+.src-item:last-child{border-bottom:none}
+.src-item .b{color:var(--ink3);font-weight:700}
+.src-note{font-size:.7rem;margin-top:11px;font-weight:500}
+
+/* ───────── REPORT ───────── */
+.report-step{margin-bottom:17px}
+.step-label{font-size:.74rem;color:var(--ink2);font-weight:500;margin-bottom:10px;display:flex;align-items:center;gap:9px}
+.step-num{background:var(--ink);color:#fff;font-size:.6rem;font-weight:700;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+.cat-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+.cat-btn{
+  border:1px solid var(--line2);background:var(--bg);color:var(--ink2);border-radius:8px;
+  font-size:.74rem;padding:14px 8px;transition:all .12s;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+}
+.cat-btn .cb-tag{font-family:var(--mono);font-size:.6rem;font-weight:500;color:var(--ink3)}
+.cat-btn .cb-label{font-size:.72rem;font-weight:600}
+.cat-btn:hover{border-color:var(--ink3);color:var(--ink)}
+.cat-btn.sel-malicious{border-color:var(--red);color:var(--red);background:var(--red-bg)}
+.cat-btn.sel-malicious .cb-tag{color:var(--red)}
+.cat-btn.sel-bot{border-color:var(--ink);color:var(--ink);background:var(--bg)}
+.cat-btn.sel-bot .cb-tag{color:var(--ink)}
+.cat-btn.sel-benign{border-color:var(--green);color:var(--green);background:var(--green-bg)}
+.cat-btn.sel-benign .cb-tag{color:var(--green)}
+
+.comment-input{
+  width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:8px;color:var(--ink);
+  font-family:var(--sans);font-size:.78rem;padding:12px 14px;resize:none;height:80px;outline:none;line-height:1.55;transition:border-color .12s;
+}
+.comment-input:focus{border-color:var(--ink2)}
+.comment-input::placeholder{color:var(--ink4)}
+.comment-input.required-shake{animation:shake .35s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}25%,75%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
+.char-count{font-size:.62rem;color:var(--ink4);text-align:right;margin-top:4px}
+.char-count.warn{color:var(--amber)}
+
+.report-hint{font-size:.7rem;padding:8px 12px;margin-top:10px;display:none;align-items:center;gap:7px;border-radius:7px;font-weight:500}
+.report-hint.cat-hint{color:var(--ink2);background:var(--bg);border:1px solid var(--line2)}
+.report-hint.cmt-hint{color:var(--amber);background:var(--amber-bg);border:1px solid var(--amber)}
+.report-hint.show{display:flex}
+
+.btn-submit{
+  width:100%;margin-top:13px;background:var(--ink);border:1px solid var(--ink);color:#fff;border-radius:7px;
+  font-size:.82rem;font-weight:600;padding:13px;transition:opacity .12s;
+}
+.btn-submit:hover{opacity:.85}
+.btn-submit:disabled{opacity:.35;cursor:not-allowed}
+
+.vote-counts{display:flex;gap:9px;margin-top:14px}
+.vc-item{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:11px;text-align:center}
+.vc-num{font-size:1.1rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.vc-lbl{font-size:.58rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink4);font-weight:600;margin-top:4px}
+.vc-item.vc-m .vc-num{color:var(--red)}
+.vc-item.vc-b .vc-num{color:var(--ink2)}
+.vc-item.vc-g .vc-num{color:var(--green)}
+
+/* comments */
+.comment-item{padding:10px 0;border-bottom:1px solid var(--line)}
+.comment-item:last-child{border-bottom:none}
+.comment-meta{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.ccat{font-size:.58rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:4px}
+.ccat.malicious{color:var(--red);background:var(--red-bg)}
+.ccat.benign{color:var(--green);background:var(--green-bg)}
+.ccat.bot{color:var(--ink2);background:var(--bg)}
+.cdate{font-size:.64rem;color:var(--ink4);font-family:var(--mono)}
+.ctxt2{font-size:.76rem;color:var(--ink2);line-height:1.55}
+
+/* legend */
+.legend{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:18px;padding:13px 18px;border:1px solid var(--line);background:var(--surface);border-radius:10px}
+.leg-title{font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink4);font-weight:700;width:100%;margin-bottom:2px}
+.leg-item{display:flex;align-items:center;gap:7px;font-size:.7rem;color:var(--ink2)}
+.leg-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+/* recent */
+.recent-item{
+  display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;
+  padding:11px 8px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .1s;border-radius:6px;
+}
+.recent-item:hover{background:var(--bg)}
+.recent-item:last-child{border-bottom:none}
+.ri-ua{font-family:var(--mono);font-size:.72rem;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ri-v{font-size:.64rem;font-weight:600;padding:3px 10px;border:1px solid;border-radius:20px;white-space:nowrap}
+.ri-s{font-size:.78rem;font-weight:700;min-width:26px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* db status */
+.mem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:11px}
+@media(max-width:600px){.mem-grid{grid-template-columns:1fr 1fr}}
+.mem-item{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:15px;text-align:center}
+.mem-val{font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums}
+.mem-lbl{font-size:.58rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink4);font-weight:600;margin-top:5px}
+
+.db-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-bottom:14px}
+@media(max-width:700px){.db-grid{grid-template-columns:1fr 1fr}}
+.db-card{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:15px}
+.db-name{font-size:.74rem;color:var(--ink);margin-bottom:11px;font-weight:600}
+.db-row{display:flex;justify-content:space-between;margin-bottom:5px}
+.db-k{font-size:.64rem;color:var(--ink4)}
+.db-v{font-size:.64rem;color:var(--ink2);font-family:var(--mono)}
+.db-dot{display:inline-flex;align-items:center;gap:5px;font-size:.66rem;font-weight:500}
+.db-dot::before{content:'';width:7px;height:7px;border-radius:50%}
+.db-dot.ok{color:var(--green)}.db-dot.ok::before{background:var(--green)}
+.db-dot.err{color:var(--red)}.db-dot.err::before{background:var(--red)}
+
+.db-actions{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+.btn-db{background:var(--surface);border:1px solid var(--line2);color:var(--ink2);border-radius:7px;font-size:.74rem;font-weight:500;padding:10px 18px;transition:all .12s}
+.btn-db:hover{border-color:var(--ink);color:var(--ink)}
+.update-msg{font-size:.7rem;color:var(--ink2);padding:6px 0;min-height:20px}
+
+/* toast */
+.toast{
+  position:fixed;bottom:24px;right:24px;background:var(--ink);color:#fff;
+  padding:12px 20px;font-size:.76rem;font-weight:500;border-radius:9px;
+  transform:translateY(70px);opacity:0;transition:all .24s cubic-bezier(.34,1.4,.64,1);z-index:999;max-width:340px;
+  box-shadow:0 8px 30px rgba(0,0,0,.16);
+}
+.toast.on{transform:translateY(0);opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div class="brand">
+    <div class="logo">UAIntel</div>
+    <div class="brand-sub">User-Agent Intelligence</div>
+  </div>
+  <div class="hstats">
+    <div class="hstat"><div class="hv" id="hs-analyzed">—</div><div class="hl">Analyzed</div></div>
+    <div class="hstat"><div class="hv" id="hs-malicious">—</div><div class="hl">Malicious</div></div>
+    <div class="hstat"><div class="hv" id="hs-patterns">—</div><div class="hl">Patterns</div></div>
+    <div class="hstat"><div class="hv" id="hs-reports">—</div><div class="hl">Reports</div></div>
+  </div>
+</header>
+
+<!-- NAV -->
+<div class="nav">
+  <button class="ntab on" onclick="goTab('analyze',this)">Analyze</button>
+  <button class="ntab" onclick="goTab('recent',this);loadRecent()">Recently Reported</button>
+  <button class="ntab" onclick="goTab('dbstatus',this);loadDbStatus()">Database Status</button>
+</div>
+
+<!-- ANALYZE -->
+<div class="panel on" id="tab-analyze">
+
+  <div class="legend">
+    <div class="leg-title">Detection Categories</div>
+    <div class="leg-item"><span class="leg-dot" style="background:var(--red)"></span>Malicious</div>
+    <div class="leg-item"><span class="leg-dot" style="background:var(--amber)"></span>Suspicious / Spoofed</div>
+    <div class="leg-item"><span class="leg-dot" style="background:var(--ink2)"></span>Bot</div>
+    <div class="leg-item"><span class="leg-dot" style="background:var(--green)"></span>Legitimate / Crawler</div>
+  </div>
+
+  <div class="box">
+    <div class="box-hd"><span>Analyze User-Agent</span><span class="tag">POST /analyze</span></div>
+    <div class="box-bd">
+      <label class="lbl" for="uaInput">Paste a User-Agent string</label>
+      <textarea id="uaInput" placeholder="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ..."></textarea>
+      <div class="btn-row">
+        <button class="btn" id="analyzeBtn" onclick="runAnalysis()">Analyze</button>
+        <button class="btn-ghost" onclick="clearAll()">Clear</button>
+      </div>
+      <div class="samples" id="samplesRow"><span class="slbl">Samples</span></div>
+    </div>
+  </div>
+
+  <div class="ebox" id="ebox"></div>
+
+  <div class="spinner" id="spinner">
+    <div class="scan" id="stxt">Initializing analysis engine…</div>
+    <div class="scanbar"><i></i></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+
+    <div class="malware-alert" id="malwareAlert">
+      <div class="ma-title">Confirmed malware UA detected</div>
+      <div class="ma-detail" id="malwareDetail"></div>
+    </div>
+
+    <div class="vbanner" id="vbanner">
+      <div class="sring" id="sring">
+        <div class="snum" id="snum">0</div>
+        <div class="smax">/ 100</div>
+      </div>
+      <div class="vinfo">
+        <div class="vcategory" id="vcategory">Category</div>
+        <div class="vtitle" id="vtitle">Verdict</div>
+        <div class="vsub" id="vsub"></div>
+      </div>
+      <div class="vchips" id="vchips"></div>
+    </div>
+
+    <div class="cat-tags" id="catTags"></div>
+
+    <div class="ua-raw" id="rabox"></div>
+
+    <div class="sbar-wrap">
+      <div class="sbar-top"><span>RISK SCORE</span><span id="scoreLabel">0 / 100</span></div>
+      <div class="sbar-track"><div class="sbar-fill" id="sbarfill"></div></div>
+      <div class="sbar-scale"><span>0 Legitimate</span><span>50 Suspicious</span><span>75 Likely</span><span>100 Malicious</span></div>
+    </div>
+
+    <div class="g2">
+      <div class="box"><div class="box-hd"><span>UA Parsed Details</span><span class="tag">parse</span></div><div class="box-bd" id="parsedCard"></div></div>
+      <div class="box"><div class="box-hd"><span>Detection Flags</span><span class="tag">flags</span></div><div class="box-bd" id="flagsCard"></div></div>
+    </div>
+
+    <div class="g2">
+      <div class="box"><div class="box-hd"><span>Detection Sources</span><span class="tag">src</span></div><div class="box-bd" id="sourcesCard"></div></div>
+      <div class="box"><div class="box-hd"><span>Score Breakdown</span><span class="tag">score</span></div><div class="box-bd" id="scoreCard"></div></div>
+    </div>
+
+    <div class="g2">
+      <div class="box"><div class="box-hd"><span>Community Intelligence</span><span class="tag">d1</span></div><div class="box-bd" id="commCard"></div></div>
+      <div class="box" id="commentsCard" style="display:none"><div class="box-hd"><span>Community Reports</span><span class="tag">notes</span></div><div class="box-bd" id="clist"></div></div>
+    </div>
+
+    <div class="box">
+      <div class="box-hd"><span>Submit Report</span><span class="tag">POST /report</span></div>
+      <div class="box-bd">
+        <div class="report-step">
+          <div class="step-label"><span class="step-num">1</span>Select a category — required</div>
+          <div class="cat-btns">
+            <button class="cat-btn" id="catBtn-malicious" onclick="selectCat('malicious',this)"><span class="cb-tag">[MAL]</span><span class="cb-label">Malicious</span></button>
+            <button class="cat-btn" id="catBtn-bot" onclick="selectCat('bot',this)"><span class="cb-tag">[BOT]</span><span class="cb-label">Bot / Scanner</span></button>
+            <button class="cat-btn" id="catBtn-benign" onclick="selectCat('benign',this)"><span class="cb-tag">[OK]</span><span class="cb-label">Legitimate</span></button>
+          </div>
+          <div class="report-hint cat-hint" id="hintCat">Select a category above before submitting.</div>
+        </div>
+        <div class="report-step">
+          <div class="step-label"><span class="step-num">2</span>Add a comment — required</div>
+          <textarea class="comment-input" id="commentTxt" placeholder="Describe why you are reporting this UA. e.g. 'known scraper hitting /api/products every 2s from our logs.' — minimum 10 characters." oninput="onCommentInput()"></textarea>
+          <div class="char-count" id="charCount">0 / 500</div>
+          <div class="report-hint cmt-hint" id="hintCmt">Comment must be at least 10 characters.</div>
+        </div>
+        <button class="btn-submit" id="submitBtn" onclick="submitReport()">Submit Report</button>
+        <div class="vote-counts">
+          <div class="vc-item vc-m"><div class="vc-num" id="vm">0</div><div class="vc-lbl">Malicious</div></div>
+          <div class="vc-item vc-b"><div class="vc-num" id="vbot">0</div><div class="vc-lbl">Bot</div></div>
+          <div class="vc-item vc-g"><div class="vc-num" id="vb">0</div><div class="vc-lbl">Legit</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /results -->
+</div><!-- /analyze -->
+
+<!-- RECENT -->
+<div class="panel" id="tab-recent">
+  <div class="box">
+    <div class="box-hd"><span>Recently Analyzed &amp; Reported</span><span class="tag">GET /recent</span></div>
+    <div class="box-bd" id="rlist"><div style="font-size:.74rem;color:var(--ink4);padding:20px;text-align:center">Loading…</div></div>
+  </div>
+</div>
+
+<!-- DB STATUS -->
+<div class="panel" id="tab-dbstatus">
+  <div class="box">
+    <div class="box-hd"><span>Combined In Memory</span><span class="tag">patterns</span></div>
+    <div class="box-bd">
+      <div class="mem-grid">
+        <div class="mem-item"><div class="mem-val" id="m-badbots">—</div><div class="mem-lbl">Bad Bots</div></div>
+        <div class="mem-item"><div class="mem-val" id="m-malware">—</div><div class="mem-lbl">Malware Intel</div></div>
+        <div class="mem-item"><div class="mem-val" id="m-crawlers">—</div><div class="mem-lbl">Crawlers</div></div>
+        <div class="mem-item"><div class="mem-val" id="m-total">—</div><div class="mem-lbl">Total</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="db-grid" id="dbGrid"></div>
+  <div class="db-actions">
+    <button class="btn-db" onclick="triggerUpdate()">Update All Databases</button>
+    <button class="btn-db" onclick="loadDbStatus()">Refresh</button>
+  </div>
+  <div class="update-msg" id="updateMsg"></div>
+  <div class="box">
+    <div class="box-hd"><span>Auto-Update Schedule</span><span class="tag">cron</span></div>
+    <div class="box-bd" id="schedInfo" style="font-size:.74rem;color:var(--ink2)">Loading…</div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';
+let CUR_UA = '';
+let SELECTED_CAT = '';
+
+const SAMPLES = [
+  {label:'Chrome/Win',     ua:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36'},
+  {label:'Firefox',        ua:'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:123.0) Gecko/20100101 Firefox/123.0'},
+  {label:'python-requests',ua:'python-requests/2.31.0'},
+  {label:'curl',           ua:'curl/8.5.0'},
+  {label:'sqlmap',         ua:'sqlmap/1.7.8#stable (https://sqlmap.org)'},
+  {label:'Googlebot',      ua:'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'},
+  {label:'Spoofed',        ua:'Mozilla/5.0 (iPhone; Windows NT 10.0) AppleWebKit/537.36'},
+  {label:'Headless',       ua:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 HeadlessChrome/122.0.0.0 Safari/537.36'},
+  {label:'GPTBot',         ua:'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.0; +https://openai.com/gptbot)'},
+];
+
+const FCODE={malware:'MAL',db_malware:'MAL',scanner:'SCN',automation:'AUT',http_lib:'LIB',fake_combo:'CMB',spoofed:'SPF',suspicious:'SUS',crawler:'CWL',db_crawler:'CWL',db_bad_bot:'BOT',db_matomo:'BOT'};
+const FDESC={
+  malware:'Known malware / stealer / RAT UA pattern',
+  db_malware:'Confirmed in mthcht malware UA intelligence database',
+  scanner:'Security scanning or vulnerability assessment tool',
+  automation:'Browser automation / headless testing framework',
+  http_lib:'Raw HTTP library — not a real browser',
+  fake_combo:'OS and browser combination is physically impossible',
+  spoofed:'Internal UA version/token inconsistency detected',
+  suspicious:'Matches known suspicious or spoofed UA signatures',
+  crawler:'Verified legitimate search engine crawler',
+  db_crawler:'Listed in crawler UA database',
+  db_bad_bot:'Listed in bad bot blocklist database',
+  db_matomo:'Classified as bot by Matomo Device Detector',
+};
+const SEV={critical:0,high:1,medium:2,low:3,info:4};
+const DB_NAMES={nginx_bots:'Nginx Bad Bot Blocker',apache_bots:'Apache Bad Bot Blocker',seclists_ua:'SecLists UA Database',mthcht_malware:'mthcht Malware Intel',crawlers:'Crawler UA Database',matomo_bots:'Matomo Device Detector'};
+const VCOLS={'Malicious':'var(--red)','Likely Malicious':'var(--amber)','Suspicious':'var(--amber)','Legitimate':'var(--green)'};
+
+function getVClass(d){
+  const t=d.flags.map(f=>f.type);
+  if(t.includes('fake_combo'))                         return 'fake_combo';
+  if(t.includes('spoofed'))                            return 'spoofed';
+  if(t.includes('malware')||t.includes('db_malware'))  return 'malicious';
+  if(t.includes('scanner'))                            return 'scanner';
+  if(t.includes('automation'))                         return 'automation';
+  if(t.includes('crawler')||t.includes('db_crawler'))  return 'crawler';
+  if(t.includes('db_matomo')||t.includes('db_bad_bot'))return 'bot';
+  if(t.includes('http_lib'))                           return 'http_lib';
+  if(t.includes('suspicious'))                         return 'suspicious';
+  const c=d.verdict_color;
+  if(c==='green') return 'legitimate';
+  if(c==='yellow') return 'suspicious';
+  if(c==='orange') return 'likely';
+  return 'malicious';
+}
+
+function getCatLabel(d){
+  const t=d.flags.map(f=>f.type);
+  if(t.includes('malware')||t.includes('db_malware')) return 'Threat Intelligence';
+  if(t.includes('scanner'))   return 'Security Scanner';
+  if(t.includes('automation'))return 'Automation Framework';
+  if(t.includes('http_lib'))  return 'HTTP Library';
+  if(t.includes('fake_combo'))return 'UA Spoofing Detected';
+  if(t.includes('spoofed'))   return 'Version Inconsistency';
+  if(t.includes('crawler')||t.includes('db_crawler')) return 'Known Crawler';
+  if(t.includes('db_matomo')||t.includes('db_bad_bot')) return 'Known Bot';
+  if(d.risk_score<=20)        return 'Verified Browser';
+  return 'Behavioral Analysis';
+}
+
+function getCatBadges(d){
+  const t=d.flags.map(f=>f.type),cats=[];
+  if(t.includes('malware')||t.includes('db_malware')) cats.push({cls:'malicious',ic:'MAL',label:'Malware'});
+  if(t.includes('scanner'))   cats.push({cls:'scanner',ic:'SCN',label:'Scanner'});
+  if(t.includes('automation'))cats.push({cls:'automation',ic:'AUT',label:'Automation Tool'});
+  if(t.includes('http_lib'))  cats.push({cls:'http_lib',ic:'LIB',label:'HTTP Library'});
+  if(t.includes('fake_combo'))cats.push({cls:'fake_combo',ic:'CMB',label:'Fake OS/Browser Combo'});
+  if(t.includes('spoofed'))   cats.push({cls:'spoofed',ic:'SPF',label:'Version Spoofed'});
+  if(t.includes('suspicious'))cats.push({cls:'suspicious',ic:'SUS',label:'Suspicious'});
+  if(t.includes('crawler')||t.includes('db_crawler')) cats.push({cls:'crawler',ic:'CWL',label:'Known Crawler'});
+  if(t.includes('db_matomo')||t.includes('db_bad_bot')) cats.push({cls:'bot',ic:'BOT',label:'Known Bot'});
+  if(!cats.length) cats.push(d.risk_score<=20?{cls:'legitimate',ic:'OK',label:'Legitimate Browser'}:{cls:'suspicious',ic:'SUS',label:'Suspicious'});
+  return cats;
+}
+
+function goTab(name,btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.ntab').forEach(b=>b.classList.remove('on'));
+  document.getElementById('tab-'+name).classList.add('on');
+  btn.classList.add('on');
+}
+
+(function(){
+  const row=document.getElementById('samplesRow');
+  SAMPLES.forEach(s=>{
+    const el=document.createElement('button');
+    el.className='sample';el.textContent=s.label;el.title=s.ua;
+    el.onclick=()=>{document.getElementById('uaInput').value=s.ua;};
+    row.appendChild(el);
+  });
+})();
+
+function clearAll(){
+  document.getElementById('uaInput').value='';
+  document.getElementById('results').style.display='none';
+  document.getElementById('ebox').classList.remove('on');
+  document.getElementById('malwareAlert').style.display='none';
+  resetReportForm();
+}
+
+function selectCat(cat, btn){
+  SELECTED_CAT = cat;
+  document.querySelectorAll('.cat-btn').forEach(b=>{b.className=b.className.replace(/\s*sel-\w+/g,'');});
+  btn.classList.add('sel-'+cat);
+  document.getElementById('hintCat').classList.remove('show');
+}
+
+function onCommentInput(){
+  const val=document.getElementById('commentTxt').value;
+  const len=val.length;
+  const cc=document.getElementById('charCount');
+  cc.textContent=len+' / 500';
+  cc.className='char-count'+(len>450?' warn':'');
+  if(len>=10) document.getElementById('hintCmt').classList.remove('show');
+}
+
+function resetReportForm(){
+  SELECTED_CAT='';
+  document.querySelectorAll('.cat-btn').forEach(b=>b.className=b.className.replace(/\s*sel-\w+/g,''));
+  document.getElementById('commentTxt').value='';
+  document.getElementById('charCount').textContent='0 / 500';
+  document.getElementById('hintCat').classList.remove('show');
+  document.getElementById('hintCmt').classList.remove('show');
+}
+
+async function submitReport(){
+  if(!CUR_UA){showToast('Analyze a UA first.');return;}
+  let valid=true;
+  if(!SELECTED_CAT){document.getElementById('hintCat').classList.add('show');valid=false;}
+  const comment=document.getElementById('commentTxt').value.trim();
+  if(comment.length<10){
+    document.getElementById('hintCmt').classList.add('show');
+    const ta=document.getElementById('commentTxt');
+    ta.classList.add('required-shake');setTimeout(()=>ta.classList.remove('required-shake'),400);
+    valid=false;
+  }
+  if(!valid) return;
+  const btn=document.getElementById('submitBtn');
+  btn.disabled=true;btn.textContent='Submitting…';
+  try{
+    const resp=await fetch(API+'/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_agent:CUR_UA,category:SELECTED_CAT,comment})});
+    const data=await resp.json();
+    if(data.success){
+      showToast('Reported as '+SELECTED_CAT+' — thank you.');
+      const m={malicious:'vm',bot:'vbot',benign:'vb'};
+      const el=document.getElementById(m[SELECTED_CAT]);
+      if(el)el.textContent=parseInt(el.textContent)+1;
+      resetReportForm();loadStats();
+    }
+  }catch(e){showToast('Report failed — backend running?');}
+  finally{btn.disabled=false;btn.textContent='Submit Report';}
+}
+
+async function runAnalysis(){
+  const ua=document.getElementById('uaInput').value.trim();
+  if(!ua){showErr('Paste a User-Agent string.');return;}
+  CUR_UA=ua;resetReportForm();
+  const btn=document.getElementById('analyzeBtn');
+  btn.disabled=true;
+  document.getElementById('ebox').classList.remove('on');
+  document.getElementById('results').style.display='none';
+  document.getElementById('malwareAlert').style.display='none';
+  document.getElementById('spinner').classList.add('on');
+  const steps=['Running rule engine…','Checking bad bot database…','Checking malware intel…','Checking community DB…','Combining scores…'];
+  let si=0;const stxt=document.getElementById('stxt');
+  const iv=setInterval(()=>{stxt.textContent=steps[Math.min(si++,steps.length-1)];},700);
+  try{
+    const resp=await fetch(API+'/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_agent:ua})});
+    if(!resp.ok) throw new Error('HTTP '+resp.status);
+    const data=await resp.json();
+    if(data.error) throw new Error(data.error);
+    renderResults(ua,data);loadStats();
+  }catch(e){showErr('Analysis failed: '+e.message);}
+  finally{clearInterval(iv);btn.disabled=false;document.getElementById('spinner').classList.remove('on');}
+}
+
+function renderResults(ua,d){
+  const score=d.risk_score;
+  const vc=getVClass(d);
+
+  const mf=d.flags.find(f=>f.type==='db_malware'||f.type==='malware');
+  if(mf){
+    document.getElementById('malwareAlert').style.display='block';
+    document.getElementById('malwareDetail').textContent=mf.label+(mf.category?' — Category: '+mf.category:'');
+  }
+
+  const banner=document.getElementById('vbanner');
+  banner.className='vbanner '+vc;
+  const col=getComputedStyle(banner).borderLeftColor;
+  const ring=document.getElementById('sring');
+  ring.style.color=col;
+  document.getElementById('snum').textContent=score;
+  document.getElementById('vcategory').textContent=getCatLabel(d);
+  const vt=document.getElementById('vtitle');vt.textContent=d.verdict;vt.style.color=col;
+  document.getElementById('vsub').textContent=score<=20
+    ?'No significant threats detected across all detection layers.'
+    :d.flag_count+' flag'+(d.flag_count!==1?'s':'')+' across '+d.detection_sources.length+' source'+(d.detection_sources.length!==1?'s':'')+'.';
+
+  const types=[...new Set(d.flags.map(f=>f.type))];
+  document.getElementById('vchips').innerHTML=types.map(t=>'<span class="vchip">'+t.replace(/_/g,' ')+'</span>').join('');
+  document.getElementById('catTags').innerHTML=getCatBadges(d).map(c=>'<div class="cbadge '+c.cls+'"><span class="ic">'+c.ic+'</span>'+c.label+'</div>').join('');
+
+  document.getElementById('scoreLabel').textContent=score+' / 100';
+  const fill=document.getElementById('sbarfill');
+  fill.className='sbar-fill '+vc;
+  setTimeout(()=>fill.style.width=score+'%',50);
+
+  document.getElementById('rabox').textContent=ua;
+
+  const p=d.parsed;
+  document.getElementById('parsedCard').innerHTML=[
+    ['Browser',p.browser+(p.browser_version?' '+p.browser_version:'')],
+    ['OS',p.os+(p.os_version?' '+p.os_version:'')],
+    ['Device',p.device],['Engine',p.engine],['Length',p.raw.length+' chars'],
+  ].map(([k,v])=>ir(k,esc(v))).join('');
+
+  const fe=document.getElementById('flagsCard');
+  if(!d.flags.length){fe.innerHTML='<div class="no-flags">No threats detected</div>';}
+  else{
+    const sorted=[...d.flags].sort((a,b)=>(SEV[a.severity]||9)-(SEV[b.severity]||9));
+    fe.innerHTML=sorted.map(f=>`
+      <div class="flag-item">
+        <div class="flag-code ${f.type}">${FCODE[f.type]||'•••'}</div>
+        <div class="flag-body">
+          <div class="flag-label">${esc(f.label)}</div>
+          <div class="flag-desc">${FDESC[f.type]||''}${f.category?' · '+f.category:''}</div>
+        </div>
+        <div class="flag-sev ${f.severity||'medium'}">${f.severity||'medium'}</div>
+      </div>`).join('');
+  }
+
+  const se=document.getElementById('sourcesCard');
+  const counts=d.db_counts||{};
+  const total=Object.values(counts).reduce((a,b)=>a+b,0);
+  se.innerHTML=(!d.detection_sources.length
+    ?'<div style="font-size:.74rem;color:var(--green);font-weight:600;padding:6px 0">No malicious sources triggered</div>'
+    :d.detection_sources.map(s=>`<div class="src-item"><span class="b">›</span><span style="font-size:.74rem;color:var(--ink)">${esc(s)}</span></div>`).join('')
+  )+`<div class="src-note" style="color:${d.db_loaded?'var(--ink2)':'var(--amber)'}">${d.db_loaded?total.toLocaleString()+' patterns checked':'Databases loading…'}</div>`;
+
+  const sb=d.score_breakdown||{};
+  document.getElementById('scoreCard').innerHTML=[
+    ['Rule Engine',sb.rule_engine||0,'var(--ink2)'],
+    ['DB Engine',Math.max(0,sb.db_delta||0),'var(--ink2)'],
+    ['Community',sb.community_boost||0,'var(--ink2)'],
+  ].map(([k,v,c])=>`<div class="bk-row"><span class="bk-label">${k}</span><div class="bk-track"><div class="bk-fill" style="width:${Math.min(v,100)}%;background:${c}"></div></div><span class="bk-val">${v}</span></div>`).join('')
+  +`<div class="bk-row" style="margin-top:9px;border-top:1px solid var(--line);padding-top:11px"><span class="bk-label" style="color:var(--ink);font-weight:600">Final</span><div class="bk-track"><div class="bk-fill" style="width:${score}%;background:${col}"></div></div><span class="bk-val" style="color:var(--ink);font-weight:700">${score}</span></div>`;
+
+  renderCommStats(d.community);
+  const c=d.community;
+  document.getElementById('vm').textContent=c.found?c.malicious_votes:0;
+  document.getElementById('vbot').textContent=c.found?c.bot_votes:0;
+  document.getElementById('vb').textContent=c.found?c.benign_votes:0;
+  renderComments(c.found?c.comments:[]);
+
+  document.getElementById('results').style.display='block';
+  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function renderCommStats(c){
+  const el=document.getElementById('commCard');
+  if(!c||!c.found){
+    el.innerHTML='<div style="font-size:.74rem;color:var(--ink3);padding:14px 0;text-align:center">First time analyzed.<br><span style="color:var(--ink)">Submit the first report below.</span></div>';
+    return;
+  }
+  const tv=c.total_votes||0;
+  const benPct=tv?Math.round(c.benign_votes/tv*100):0;
+  const botPct=tv?Math.round(c.bot_votes/tv*100):0;
+  el.innerHTML=[
+    ir('Total Lookups',c.total_lookups.toLocaleString()),
+    ir('First Seen',c.first_seen),ir('Last Seen',c.last_seen),ir('Total Votes',tv),
+    `<div class="cbar-row"><span class="cbar-lbl">Malicious</span><div class="cbar-track"><div class="cbar-fill r" style="width:${c.confidence_malicious}%"></div></div><span class="cbar-pct" style="color:var(--red)">${c.confidence_malicious}%</span></div>`,
+    `<div class="cbar-row"><span class="cbar-lbl">Bot</span><div class="cbar-track"><div class="cbar-fill y" style="width:${botPct}%"></div></div><span class="cbar-pct" style="color:var(--amber)">${botPct}%</span></div>`,
+    `<div class="cbar-row"><span class="cbar-lbl">Benign</span><div class="cbar-track"><div class="cbar-fill g" style="width:${benPct}%"></div></div><span class="cbar-pct" style="color:var(--green)">${benPct}%</span></div>`,
+  ].join('');
+}
+
+function renderComments(comments){
+  const valid=comments.filter(c=>c.comment);
+  const card=document.getElementById('commentsCard');
+  if(!valid.length){card.style.display='none';return;}
+  card.style.display='block';
+  document.getElementById('clist').innerHTML=valid.map(c=>`
+    <div class="comment-item">
+      <div class="comment-meta"><span class="ccat ${c.category}">${c.category}</span><span class="cdate">${c.created_at}</span></div>
+      <div class="ctxt2">${esc(c.comment)}</div>
+    </div>`).join('');
+}
+
+async function loadRecent(){
+  const el=document.getElementById('rlist');
+  try{
+    const data=await fetch(API+'/recent').then(r=>r.json());
+    if(!data.length){el.innerHTML='<div style="font-size:.74rem;color:var(--ink4);padding:20px;text-align:center">No reports yet.</div>';return;}
+    el.innerHTML=data.map(r=>`
+      <div class="recent-item" onclick="analyzeFrom('${esc(r.ua_string)}')">
+        <div class="ri-ua" title="${esc(r.ua_string)}">${esc(r.ua_string)}</div>
+        <div class="ri-v" style="border-color:${VCOLS[r.verdict]||'var(--ink3)'};color:${VCOLS[r.verdict]||'var(--ink3)'}">${r.verdict}</div>
+        <div class="ri-s" style="color:${VCOLS[r.verdict]||'var(--ink3)'}">${r.risk_score}</div>
+      </div>`).join('');
+  }catch(e){el.innerHTML='<div style="font-size:.74rem;color:var(--red);padding:20px">Failed to load — backend running?</div>';}
+}
+
+function analyzeFrom(ua){
+  document.getElementById('uaInput').value=ua;
+  goTab('analyze',document.querySelector('.ntab'));
+  runAnalysis();
+}
+
+async function loadDbStatus(){
+  try{
+    const data=await fetch(API+'/db-status').then(r=>r.json());
+    const mem=data.in_memory||{};
+    document.getElementById('m-badbots').textContent=(mem.bad_bots_combined||0).toLocaleString();
+    document.getElementById('m-malware').textContent=(mem.malware_intel||0).toLocaleString();
+    document.getElementById('m-crawlers').textContent=(mem.crawlers||0).toLocaleString();
+    document.getElementById('m-total').textContent=(mem.total||0).toLocaleString();
+    document.getElementById('dbGrid').innerHTML=Object.entries(DB_NAMES).map(([key,name])=>{
+      const src=data[key]||{};const ok=src.loaded;
+      return `<div class="db-card">
+        <div class="db-name">${name}</div>
+        <div class="db-row"><span class="db-k">Status</span><span class="db-dot ${ok?'ok':'err'}">${ok?'Loaded':'Not loaded'}</span></div>
+        <div class="db-row"><span class="db-k">Entries</span><span class="db-v" style="color:${ok?'var(--ink)':'var(--ink4)'}">${(src.entry_count||0).toLocaleString()}</span></div>
+        <div class="db-row"><span class="db-k">Updated</span><span class="db-v">${src.last_updated||'Never'}</span></div>
+      </div>`;
+    }).join('');
+    document.getElementById('schedInfo').innerHTML=[
+      ir('Last auto-update',data.last_auto_update||'Never'),
+      ir('Next auto-update',data.next_update||'Unknown'),
+      ir('Total patterns',(mem.total||0).toLocaleString()),
+    ].join('');
+  }catch(e){document.getElementById('dbGrid').innerHTML='<div style="font-size:.74rem;color:var(--red);padding:20px">Failed to load — backend running?</div>';}
+}
+
+async function triggerUpdate(){
+  const msg=document.getElementById('updateMsg');
+  msg.textContent='Downloading databases…';
+  try{
+    await fetch(API+'/db-update',{method:'POST'});
+    msg.textContent='Update triggered — refreshing in 30s…';
+    setTimeout(loadDbStatus,30000);
+  }catch(e){msg.textContent='Failed to trigger update.';}
+}
+
+function loadStats(){
+  fetch(API+'/stats').then(r=>r.json()).then(d=>{
+    document.getElementById('hs-analyzed').textContent=(d.total_uas||0).toLocaleString();
+    document.getElementById('hs-malicious').textContent=(d.malicious_uas||0).toLocaleString();
+    document.getElementById('hs-reports').textContent=(d.total_reports||0).toLocaleString();
+  }).catch(()=>{});
+  fetch(API+'/db-status').then(r=>r.json()).then(d=>{
+    document.getElementById('hs-patterns').textContent=((d.in_memory||{}).total||0).toLocaleString();
+  }).catch(()=>{});
+}
+
+function ir(k,v){return`<div class="irow"><span class="ik">${k}</span><span class="iv">${v}</span></div>`;}
+function showErr(m){const e=document.getElementById('ebox');e.textContent=m;e.classList.add('on');}
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),3000);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+loadStats();
+</script>
+</body>
+</html>
