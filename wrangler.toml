@@ -6,14 +6,22 @@ compatibility_flags = ["nodejs_compat"]
 [assets]
 directory = "./public"
 
+[[routes]]
+pattern = "uaintel.tech"
+custom_domain = true
+
+[[routes]]
+pattern = "www.uaintel.tech"
+custom_domain = true
+
 [[d1_databases]]
 binding = "DB"
 database_name = "uaintel-community"
-database_id = "816fe6cd-28c0-4777-8881-4847b6ecd0a2"
+database_id = "13e706a6-a9a5-4cb6-99c9-cfd8398e36e3"
 
 [[kv_namespaces]]
 binding = "CACHE"
-id = "ba5b41d6772d461988a960098b511234"
+id = "fa12c540267e455a93e9cea4420a4701"
 
 [triggers]
 crons = ["0 0 * * SUN"]  # Weekly Sunday midnight
